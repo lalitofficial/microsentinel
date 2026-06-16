@@ -1,0 +1,15 @@
+[package]
+name = "md-proto"
+description = "Generated protobuf/gRPC types for the surveillance contracts, plus domain<->wire conversions."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+md-core = { workspace = true }
+prost = { workspace = true }
+prost-types = { workspace = true }
+tonic = { workspace = true }
+
+[build-dependencies]
+tonic-build = { workspace = true }
