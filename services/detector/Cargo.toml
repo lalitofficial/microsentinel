@@ -1,0 +1,26 @@
+[package]
+name = "detector"
+description = "Streaming manipulation detector: consumes market events from Kafka, runs detectors, emits alerts to Kafka + ClickHouse."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "detector"
+path = "src/main.rs"
+
+[dependencies]
+md-core = { workspace = true }
+md-proto = { workspace = true }
+tokio = { workspace = true }
+rdkafka = { workspace = true }
+prost = { workspace = true }
+clickhouse = { workspace = true }
+serde = { workspace = true }
+time = { version = "0.3", features = ["macros"] }
+anyhow = { workspace = true }
+clap = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+metrics = { workspace = true }
+metrics-exporter-prometheus = { workspace = true }
