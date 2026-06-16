@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: detector
+  labels:
+    app.kubernetes.io/name: detector
+    {{- include "surveillance.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.detector.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: detector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: detector
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9101"
+    spec:
+      containers:
+        - name: detector
+          image: {{ include "surveillance.image" (dict "Values" .Values "component" "detector") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --metrics-addr=0.0.0.0:9101
+          envFrom:
+            - configMapRef:
+                name: surveillance-env
+          ports:
+            - { name: metrics, containerPort: 9101 }
+          resources: {{- toYaml .Values.detector.resources | nindent 12 }}

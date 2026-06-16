@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: surveillance-env
+  labels:
+    {{- include "surveillance.labels" . | nindent 4 }}
+data:
+  GS_KAFKA_BROKERS: {{ .Values.kafka.brokers | quote }}
+  GS_CLICKHOUSE_URL: {{ .Values.clickhouse.http | quote }}
+  GS_CLICKHOUSE_NATIVE: {{ .Values.clickhouse.native | quote }}
+  GS_CLICKHOUSE_DB: {{ .Values.clickhouse.db | quote }}
+  GS_CLICKHOUSE_USER: {{ .Values.clickhouse.user | quote }}
+  GS_CLICKHOUSE_PASSWORD: {{ .Values.clickhouse.password | quote }}

@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingestor
+  labels:
+    app.kubernetes.io/name: ingestor
+    {{- include "surveillance.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.ingestor.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ingestor
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ingestor
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+    spec:
+      containers:
+        - name: ingestor
+          image: {{ include "surveillance.image" (dict "Values" .Values "component" "ingestor") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --exchanges={{ .Values.ingestor.exchanges }}
+            - --symbols={{ .Values.ingestor.symbols }}
+            - --grpc-addr=0.0.0.0:50051
+            - --metrics-addr=0.0.0.0:9100
+          envFrom:
+            - configMapRef:
+                name: surveillance-env
+          ports:
+            - { name: grpc, containerPort: 50051 }
+            - { name: metrics, containerPort: 9100 }
+          readinessProbe:
+            tcpSocket: { port: 50051 }
+            initialDelaySeconds: 5
+          resources: {{- toYaml .Values.ingestor.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingestor
+  labels:
+    app.kubernetes.io/name: ingestor
+    {{- include "surveillance.labels" . | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: ingestor
+  ports:
+    - { name: grpc, port: 50051, targetPort: 50051 }
+    - { name: metrics, port: 9100, targetPort: 9100 }

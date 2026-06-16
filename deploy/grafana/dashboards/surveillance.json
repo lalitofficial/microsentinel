@@ -1,0 +1,60 @@
+{
+  "title": "Market Surveillance",
+  "uid": "surveillance",
+  "schemaVersion": 39,
+  "editable": true,
+  "time": { "from": "now-15m", "to": "now" },
+  "refresh": "5s",
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Ingest rate (events/s by exchange)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "sum by (exchange) (rate(ingestor_events_total[1m]))",
+          "legendFormat": "{{exchange}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Alerts/min by type",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "sum by (type) (rate(detector_alerts_total[1m]) * 60)",
+          "legendFormat": "{{type}}"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Kafka published (msg/s)",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "sum(rate(ingestor_kafka_published_total[1m]))" }]
+    },
+    {
+      "type": "stat",
+      "title": "ClickHouse rows written (rows/s)",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "sum(rate(detector_clickhouse_trades_total[1m])) + sum(rate(detector_clickhouse_deltas_total[1m]))"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Gateway alerts fanned out (/s)",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [{ "expr": "sum(rate(gateway_alerts_total[1m]))" }]
+    }
+  ]
+}

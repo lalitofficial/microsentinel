@@ -1,0 +1,85 @@
+# Minimal single-node Redpanda + ClickHouse for a local kind cluster.
+# Create the ClickHouse schema ConfigMap first:
+#   kubectl create configmap clickhouse-init --from-file=deploy/clickhouse/init/
+# then: kubectl apply -f deploy/k8s/data-plane.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redpanda
+  labels: { app.kubernetes.io/name: redpanda }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: redpanda } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: redpanda }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "9644", prometheus.io/path: "/public_metrics" }
+    spec:
+      containers:
+        - name: redpanda
+          image: redpandadata/redpanda:v24.2.7
+          args:
+            - redpanda
+            - start
+            - --smp=1
+            - --memory=1G
+            - --overprovisioned
+            - --node-id=0
+            - --kafka-addr=internal://0.0.0.0:9092
+            - --advertise-kafka-addr=internal://redpanda:9092
+          ports:
+            - { name: kafka, containerPort: 9092 }
+            - { name: admin, containerPort: 9644 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redpanda
+  labels: { app.kubernetes.io/name: redpanda }
+spec:
+  selector: { app.kubernetes.io/name: redpanda }
+  ports:
+    - { name: kafka, port: 9092, targetPort: 9092 }
+    - { name: admin, port: 9644, targetPort: 9644 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clickhouse
+  labels: { app.kubernetes.io/name: clickhouse }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: clickhouse } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: clickhouse }
+    spec:
+      containers:
+        - name: clickhouse
+          image: clickhouse/clickhouse-server:24.8
+          env:
+            - { name: CLICKHOUSE_DB, value: surveillance }
+            - { name: CLICKHOUSE_USER, value: surveillance }
+            - { name: CLICKHOUSE_PASSWORD, value: surveillance }
+            - { name: CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT, value: "1" }
+          ports:
+            - { name: http, containerPort: 8123 }
+            - { name: native, containerPort: 9000 }
+          volumeMounts:
+            - { name: init, mountPath: /docker-entrypoint-initdb.d }
+      volumes:
+        - name: init
+          configMap:
+            name: clickhouse-init
+            optional: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse
+  labels: { app.kubernetes.io/name: clickhouse }
+spec:
+  selector: { app.kubernetes.io/name: clickhouse }
+  ports:
+    - { name: http, port: 8123, targetPort: 8123 }
+    - { name: native, port: 9000, targetPort: 9000 }

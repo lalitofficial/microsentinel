@@ -1,0 +1,41 @@
+image:
+  registry: ghcr.io/lalitofficial
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# Data-plane endpoints (in-cluster service DNS). Deploy Redpanda/ClickHouse via
+# their own charts or the manifests under deploy/k8s/data-plane.
+kafka:
+  brokers: "redpanda:9092"
+clickhouse:
+  http: "http://clickhouse:8123"
+  native: "clickhouse:9000"
+  db: "surveillance"
+  user: "surveillance"
+  password: "surveillance"
+
+ingestor:
+  replicas: 1
+  exchanges: "binance,coinbase"
+  symbols: "BTC-USDT,ETH-USDT"
+  resources:
+    requests: { cpu: "250m", memory: "256Mi" }
+    limits: { cpu: "1", memory: "512Mi" }
+
+detector:
+  replicas: 1
+  resources:
+    requests: { cpu: "500m", memory: "256Mi" }
+    limits: { cpu: "2", memory: "512Mi" }
+
+gateway:
+  replicas: 2
+  resources:
+    requests: { cpu: "100m", memory: "128Mi" }
+    limits: { cpu: "500m", memory: "256Mi" }
+
+web:
+  enabled: true
+  replicas: 1
+  gatewayHttp: "http://localhost:8090"
+  gatewayWs: "ws://localhost:8090"

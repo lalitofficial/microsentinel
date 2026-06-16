@@ -1,0 +1,116 @@
+# Surveillance data plane: Kafka (Redpanda) + ClickHouse + observability.
+# Application services (ingestor / detector / gateway) attach to this network
+# via their own compose overrides or Helm in-cluster; this file is the local
+# dev backbone: `make data-plane-up`.
+name: microsentinel
+
+services:
+  redpanda:
+    image: redpandadata/redpanda:v24.2.7
+    container_name: gs-redpanda
+    command:
+      - redpanda start
+      - --smp 1
+      - --memory 1G
+      - --overprovisioned
+      - --node-id 0
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+      - --pandaproxy-addr internal://0.0.0.0:8082
+      - --schema-registry-addr internal://0.0.0.0:8081
+    ports:
+      - "19092:19092" # kafka (host)
+      - "9644:9644"   # admin + prometheus metrics
+      - "8081:8081"   # schema registry
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+
+  redpanda-init:
+    image: redpandadata/redpanda:v24.2.7
+    container_name: gs-redpanda-init
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        rpk -X brokers=redpanda:9092 topic create md.book md.trades md.snapshots surveillance.alerts \
+          --partitions 6 --replicas 1 || true
+        rpk -X brokers=redpanda:9092 topic list
+    restart: "no"
+
+  console:
+    image: redpandadata/console:v2.7.2
+    container_name: gs-redpanda-console
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+      KAFKA_SCHEMAREGISTRY_ENABLED: "true"
+      KAFKA_SCHEMAREGISTRY_URLS: http://redpanda:8081
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    container_name: gs-clickhouse
+    ports:
+      - "8123:8123" # http
+      - "9000:9000" # native
+      - "9363:9363" # prometheus metrics
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    environment:
+      CLICKHOUSE_DB: surveillance
+      CLICKHOUSE_USER: surveillance
+      CLICKHOUSE_PASSWORD: surveillance
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - ./clickhouse/init:/docker-entrypoint-initdb.d:ro
+      - ./clickhouse/config.d:/etc/clickhouse-server/config.d:ro
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: gs-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=72h
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: gs-grafana
+    depends_on:
+      - prometheus
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_INSTALL_PLUGINS: grafana-clickhouse-datasource
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  redpanda-data:
+  clickhouse-data:
+  grafana-data:
