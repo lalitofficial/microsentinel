@@ -1,0 +1,10 @@
+.git
+node_modules
+.next
+**/target
+services/gateway/gen
+.venv
+__pycache__
+data
+*.log
+.DS_Store

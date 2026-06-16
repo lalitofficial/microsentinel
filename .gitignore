@@ -1,0 +1,36 @@
+# Node / Next
+node_modules/
+.next/
+out/
+
+# Rust
+services/target/
+**/*.rs.bk
+
+# Go
+services/gateway/gateway
+# generated protobuf stubs
+**/gen/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+
+# Helm
+deploy/helm/**/charts/
+*.tgz
+
+# Env / misc
+.env
+.DS_Store
