@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+// Surveillance contract: alerts emitted by the detector and the gRPC
+// surface the gateway/desk consume.
+package surveillance.v1;
+
+import "market_data.proto";
+
+option go_package = "github.com/lalitofficial/microsentinel/services/gateway/gen/surveillance/v1;surveillancev1";
+
+enum AlertType {
+  ALERT_TYPE_UNSPECIFIED = 0;
+  SPOOFING = 1;                // large resting order cancelled before fill
+  LAYERING = 2;                // stacked one-sided fleeting liquidity
+  QUOTE_STUFFING = 3;          // burst of add/cancel churn
+  WASH_TRADE = 4;             // self-cross-like reverting trade cluster
+  MOMENTUM_IGNITION = 5;       // aggressive prints then mean reversion
+  CROSS_VENUE_DISLOCATION = 6; // price diverges across exchanges beyond fees
+}
+
+enum Severity {
+  SEVERITY_UNSPECIFIED = 0;
+  LOW = 1;
+  MEDIUM = 2;
+  HIGH = 3;
+  CRITICAL = 4;
+}
+
+message Alert {
+  string id = 1;
+  AlertType type = 2;
+  Severity severity = 3;
+  string exchange = 4;
+  string symbol = 5;
+  int64 ts_ns = 6;
+  double score = 7;            // 0..1 detector confidence
+  string explanation = 8;      // human-readable rationale
+  map<string, string> features = 9; // detector inputs for audit/replay
+}
+
+message StreamAlertsRequest {
+  repeated string symbols = 1;   // empty = all
+  repeated AlertType types = 2;  // empty = all
+  Severity min_severity = 3;
+}
+
+message BookRequest {
+  string exchange = 1;
+  string symbol = 2;
+  uint32 depth = 3; // number of levels per side; 0 = full
+}
+
+message MarketStreamRequest {
+  repeated string exchanges = 1;
+  repeated string symbols = 2;
+}
+
+service SurveillanceService {
+  // Live alert tape.
+  rpc StreamAlerts(StreamAlertsRequest) returns (stream Alert);
+  // Current reconstructed book for a symbol on a venue.
+  rpc GetBookSnapshot(BookRequest) returns (marketdata.v1.BookSnapshot);
+  // Raw normalized market events (book deltas + trades).
+  rpc StreamMarketEvents(MarketStreamRequest) returns (stream marketdata.v1.MarketEvent);
+}

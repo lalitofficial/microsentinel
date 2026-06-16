@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+// Unified market-data contract shared by every service (Rust ingestor,
+// Rust detector, Go gateway). Exchange-specific websocket payloads are
+// normalized into these messages at the edge so the rest of the system
+// is venue-agnostic.
+package marketdata.v1;
+
+option go_package = "github.com/lalitofficial/microsentinel/services/gateway/gen/marketdata/v1;marketdatav1";
+
+enum Side {
+  SIDE_UNSPECIFIED = 0;
+  BID = 1;
+  ASK = 2;
+}
+
+// One price level in the book. A delta with size == 0 means "remove this
+// level"; a positive size means "set this level's resting quantity".
+message PriceLevel {
+  double price = 1;
+  double size = 2;
+}
+
+// Incremental L2 update (depth diff). Levels are absolute set/remove, not
+// additive, matching how Binance/OKX/Bybit publish depth.
+message BookDelta {
+  string exchange = 1;
+  string symbol = 2;        // normalized, e.g. "BTC-USDT"
+  int64 ts_exchange_ns = 3; // venue timestamp (nanoseconds), 0 if absent
+  int64 ts_local_ns = 4;    // local receive timestamp (nanoseconds)
+  uint64 first_seq = 5;     // first update id covered by this delta
+  uint64 last_seq = 6;      // last update id covered by this delta
+  repeated PriceLevel bids = 7;
+  repeated PriceLevel asks = 8;
+}
+
+// Full L2 snapshot, emitted on (re)subscribe and periodically as a
+// recovery anchor for delta consumers.
+message BookSnapshot {
+  string exchange = 1;
+  string symbol = 2;
+  int64 ts_local_ns = 3;
+  uint64 seq = 4;
+  repeated PriceLevel bids = 5; // sorted desc by price
+  repeated PriceLevel asks = 6; // sorted asc by price
+}
+
+// A public trade print.
+message Trade {
+  string exchange = 1;
+  string symbol = 2;
+  int64 ts_exchange_ns = 3;
+  int64 ts_local_ns = 4;
+  double price = 5;
+  double size = 6;
+  Side aggressor = 7; // taker side, if the venue reports it
+  string trade_id = 8;
+}
+
+// Envelope carried on Kafka and gRPC streams.
+message MarketEvent {
+  oneof event {
+    BookDelta delta = 1;
+    BookSnapshot snapshot = 2;
+    Trade trade = 3;
+  }
+}
